@@ -21,12 +21,10 @@ env:
   IMAGE: us-central1-docker.pkg.dev/project-9c4200ba-7c0b-4ebd-ba1/gke-lab/web
 
 jobs:
-  image:
+  verificar:
+    name: 1. Testar e escanear
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: write # grava a tag no chart
-      id-token: write # autentica na GCP sem chave
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -49,6 +47,32 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
 
+      - name: Salvar a imagem aprovada
+        run: docker save "$IMAGE:$GITHUB_SHA" | gzip > imagem.tar.gz
+
+      - name: Entregar ao próximo bloco
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: imagem
+          path: imagem.tar.gz
+          retention-days: 1
+
+  publicar:
+    name: 2. Publicar na GCP
+    needs: verificar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write # autentica na GCP sem chave
+    steps:
+      - name: Receber a imagem aprovada
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: imagem
+
+      - name: Carregar a imagem
+        run: docker load -i imagem.tar.gz
+
       - name: Autenticar na GCP
         id: auth
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
@@ -62,6 +86,16 @@ jobs:
         run: |
           echo "$TOKEN" | docker login -u oauth2accesstoken --password-stdin "https://$REGISTRY"
           docker push "$IMAGE:$GITHUB_SHA"
+
+  atualizar:
+    name: 3. Atualizar o chart
+    needs: publicar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # grava a tag no chart
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Gravar a nova tag no chart
         run: |
