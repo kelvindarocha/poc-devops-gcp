@@ -215,20 +215,61 @@
 
         <section class="commands" id="comandos" aria-labelledby="comandos-titulo">
           <h2 class="section-title" id="comandos-titulo">Do zero ao deploy.</h2>
-          <p class="section-intro">Três etapas e a limpeza, com os comandos rodados na raiz do repositório da POC.</p>
+          <p class="section-intro">Quatro etapas e a limpeza, na ordem em que a POC foi montada. Os comandos rodam na raiz do repositório.</p>
+          <div class="stage" id="local">
+            <h3>Validar na sua máquina</h3>
+            <p>Antes de gastar crédito, a imagem e o chart rodam em um cluster kind local. O <code>values-kind.yaml</code> troca só o que muda fora da nuvem.</p>
+            <div class="terminal">
+              <div class="terminal-bar">terminal / kind</div>
+              <ol>
+              <li>
+                <div class="command"><p>Gerar a imagem com a versão mais nova da base</p><code>docker build <span class="nowrap">--pull</span> <span class="nowrap">-t</span> gke-lab:local .</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Gerar a imagem">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Escanear e falhar se houver vulnerabilidade alta ou crítica com correção disponível</p><code>docker run <span class="nowrap">--rm</span> <span class="nowrap">-v</span> /var/run/docker.sock:/var/run/docker.sock ghcr.io/aquasecurity/trivy:0.70.0 image <span class="nowrap">--exit-code</span> 1 <span class="nowrap">--severity</span> HIGH,CRITICAL <span class="nowrap">--ignore-unfixed</span> gke-lab:local</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Escanear a imagem">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Criar o cluster local</p><code>kind create cluster <span class="nowrap">--name</span> kind-lab</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Criar o cluster local">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Carregar a imagem no cluster local</p><code>kind load docker-image gke-lab:local <span class="nowrap">--name</span> kind-lab</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Carregar a imagem">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Validar o chart</p><code>helm lint charts/gke-lab</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Validar o chart">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Instalar o chart com os valores locais</p><code>helm upgrade <span class="nowrap">--install</span> gke-lab charts/gke-lab <span class="nowrap">-f</span> charts/gke-lab/values-kind.yaml <span class="nowrap">--namespace</span> gke-lab <span class="nowrap">--create-namespace</span> <span class="nowrap">--wait</span></code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Instalar no cluster local">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Abrir a página em http://localhost:8081</p><code>kubectl port-forward <span class="nowrap">-n</span> gke-lab svc/gke-lab 8081:80</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Abrir o túnel">Copiar</button>
+              </li>
+              </ol>
+            </div>
+          </div>
           <div class="stage" id="terraform">
             <h3>Provisionar o GKE com Terraform</h3>
-            <p>O estado desejado fica em <code>terraform/</code>: rede, cluster Autopilot, repositório no Artifact Registry e a identidade que o pipeline usa.</p>
+            <p>A pasta <code>terraform/</code> descreve a rede, o cluster Autopilot, o Artifact Registry e a identidade do pipeline. O projeto e o repositório do GitHub ficam em <code>terraform/terraform.tfvars</code>, fora do Git.</p>
             <div class="terminal">
               <div class="terminal-bar">terminal / terraform</div>
               <ol>
               <li>
-                <div class="command"><p>Entrar na conta do Google Cloud</p><code>gcloud auth login <span class="nowrap">--update-adc</span></code></div>
+                <div class="command"><p>Entrar na conta do Google Cloud, também para o Terraform</p><code>gcloud auth login <span class="nowrap">--update-adc</span></code></div>
                 <button class="copy" type="button" aria-label="Copiar comando: Entrar na conta">Copiar</button>
               </li>
               <li>
-                <div class="command"><p>Informar o projeto (troque pelo ID do seu)</p><code>export TF_VAR_project_id=SEU_PROJETO</code></div>
-                <button class="copy" type="button" aria-label="Copiar comando: Informar o projeto">Copiar</button>
+                <div class="command"><p>Selecionar o projeto (troque pelo ID do seu)</p><code>gcloud config set project SEU_PROJETO</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Selecionar o projeto">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Ativar as APIs de que o Terraform precisa para começar</p><code>gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Ativar as APIs">Copiar</button>
               </li>
               <li>
                 <div class="command"><p>Baixar os providers e preparar a pasta</p><code>terraform <span class="nowrap">-chdir</span>=terraform init</code></div>
@@ -243,54 +284,42 @@
                 <button class="copy" type="button" aria-label="Copiar comando: Aplicar o plano">Copiar</button>
               </li>
               <li>
-                <div class="command"><p>Apontar o kubectl para o cluster novo</p><code>gcloud container clusters get-credentials gke-lab <span class="nowrap">--region</span> us-central1 <span class="nowrap">--project</span> "$TF_VAR_project_id"</code></div>
+                <div class="command"><p>Apontar o kubectl para o GKE</p><code>gcloud container clusters get-credentials gke-lab <span class="nowrap">--region</span> us-central1</code></div>
                 <button class="copy" type="button" aria-label="Copiar comando: Conectar o kubectl">Copiar</button>
               </li>
               </ol>
             </div>
           </div>
           <div class="stage" id="pipeline">
-            <h3>Testar, escanear e publicar a imagem</h3>
-            <p>As mesmas checagens rodam na sua máquina e no GitHub Actions. O push na <code>main</code> dispara o pipeline, que só publica a imagem se tudo passar.</p>
+            <h3>Publicar a imagem pelo pipeline</h3>
+            <p>Um push na <code>main</code> que mude a página, o Dockerfile ou o workflow dispara o GitHub Actions. Ele testa, escaneia, publica a imagem e grava a tag no chart, nessa ordem. Se um bloco falha, os seguintes não rodam.</p>
             <div class="terminal">
               <div class="terminal-bar">terminal / pipeline</div>
               <ol>
-              <li>
-                <div class="command"><p>Gerar a imagem</p><code>docker build <span class="nowrap">-t</span> gke-lab:local .</code></div>
-                <button class="copy" type="button" aria-label="Copiar comando: Gerar a imagem">Copiar</button>
-              </li>
-              <li>
-                <div class="command"><p>Testar a configuração do nginx dentro da imagem</p><code>docker run <span class="nowrap">--rm</span> gke-lab:local nginx <span class="nowrap">-t</span></code></div>
-                <button class="copy" type="button" aria-label="Copiar comando: Testar a imagem">Copiar</button>
-              </li>
-              <li>
-                <div class="command"><p>Escanear e falhar se houver vulnerabilidade alta ou crítica</p><code>trivy image <span class="nowrap">--exit-code</span> 1 <span class="nowrap">--severity</span> HIGH,CRITICAL gke-lab:local</code></div>
-                <button class="copy" type="button" aria-label="Copiar comando: Escanear a imagem">Copiar</button>
-              </li>
               <li>
                 <div class="command"><p>Enviar o commit e disparar o pipeline</p><code>git push origin main</code></div>
                 <button class="copy" type="button" aria-label="Copiar comando: Disparar o pipeline">Copiar</button>
               </li>
               <li>
-                <div class="command"><p>Acompanhar a execução</p><code>gh run watch</code></div>
-                <button class="copy" type="button" aria-label="Copiar comando: Acompanhar o pipeline">Copiar</button>
+                <div class="command"><p>Com o pipeline verde, trazer o commit que gravou a tag</p><code>git pull</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Atualizar a pasta local">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Conferir a tag, igual ao SHA do commit publicado</p><code>grep tag charts/gke-lab/values.yaml</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Conferir a tag">Copiar</button>
               </li>
               </ol>
             </div>
           </div>
           <div class="stage" id="argocd">
             <h3>Fazer o deploy com Helm e Argo CD</h3>
-            <p>O chart em <code>charts/gke-lab</code> descreve a aplicação. O Argo CD lê esse chart no Git e mantém o cluster igual a ele.</p>
+            <p>O Helm instala o Argo CD uma vez. Depois disso, o Argo CD lê o chart no Git e mantém o cluster igual a ele.</p>
             <div class="terminal">
               <div class="terminal-bar">terminal / argo-cd</div>
               <ol>
               <li>
-                <div class="command"><p>Instalar o Argo CD no cluster</p><code>helm install argocd argo-cd <span class="nowrap">--repo</span> https://argoproj.github.io/argo-helm <span class="nowrap">--namespace</span> argocd <span class="nowrap">--create-namespace</span></code></div>
+                <div class="command"><p>Instalar o Argo CD no cluster</p><code>helm upgrade <span class="nowrap">--install</span> argocd argo-cd <span class="nowrap">--repo</span> https://argoproj.github.io/argo-helm <span class="nowrap">--version</span> 10.20.14 <span class="nowrap">--namespace</span> argocd <span class="nowrap">--create-namespace</span> <span class="nowrap">-f</span> argocd/values.yaml <span class="nowrap">--wait</span> <span class="nowrap">--timeout</span> 15m</code></div>
                 <button class="copy" type="button" aria-label="Copiar comando: Instalar o Argo CD">Copiar</button>
-              </li>
-              <li>
-                <div class="command"><p>Validar o chart da aplicação</p><code>helm lint charts/gke-lab</code></div>
-                <button class="copy" type="button" aria-label="Copiar comando: Validar o chart">Copiar</button>
               </li>
               <li>
                 <div class="command"><p>Registrar a aplicação no Argo CD</p><code>kubectl apply <span class="nowrap">-f</span> argocd/application.yaml</code></div>
@@ -301,21 +330,29 @@
                 <button class="copy" type="button" aria-label="Copiar comando: Conferir a sincronização">Copiar</button>
               </li>
               <li>
-                <div class="command"><p>Abrir um túnel até o Service, sem pagar por um load balancer</p><code>kubectl port-forward <span class="nowrap">-n</span> gke-lab svc/gke-lab 8080:80</code></div>
-                <button class="copy" type="button" aria-label="Copiar comando: Abrir o túnel">Copiar</button>
+                <div class="command"><p>Ver o IP público da página, na coluna EXTERNAL-IP</p><code>kubectl get svc <span class="nowrap">-n</span> gke-lab</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Ver o IP público">Copiar</button>
               </li>
               </ol>
             </div>
           </div>
           <div class="stage" id="limpeza">
             <h3>Desligar tudo no final</h3>
-            <p>O cluster consome crédito enquanto existir. O GKE vem protegido contra exclusão, então o Terraform precisa ter <code>deletion_protection = false</code>.</p>
+            <p>O cluster e o load balancer consomem crédito enquanto existirem. A aplicação sai primeiro, porque o load balancer foi criado pelo Kubernetes, e não pelo Terraform.</p>
             <div class="terminal">
               <div class="terminal-bar">terminal / limpeza</div>
               <ol>
               <li>
+                <div class="command"><p>Remover a aplicação e o load balancer</p><code>kubectl delete <span class="nowrap">-f</span> argocd/application.yaml</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Remover a aplicação">Copiar</button>
+              </li>
+              <li>
                 <div class="command"><p>Remover o que o Terraform criou</p><code>terraform <span class="nowrap">-chdir</span>=terraform destroy</code></div>
                 <button class="copy" type="button" aria-label="Copiar comando: Remover a infraestrutura">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Remover o cluster local</p><code>kind delete cluster <span class="nowrap">--name</span> kind-lab</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Remover o cluster local">Copiar</button>
               </li>
               </ol>
             </div>
@@ -326,17 +363,17 @@
           <h2 class="section-title" id="caminho-titulo">O caminho até o cluster.</h2>
           <p class="section-intro">O que acontece entre o commit e a versão nova no ar.</p>
           <ol class="route-steps">
-            <li><strong>Commit</strong><span>Chega à main e dispara o GitHub Actions.</span></li>
+            <li><strong>Commit</strong><span>Uma mudança na página chega à main e dispara o GitHub Actions.</span></li>
             <li><strong>Pipeline</strong><span>Testa, escaneia, publica a imagem e grava a nova tag no chart.</span></li>
             <li><strong>Argo CD</strong><span>Percebe a tag nova no Git e aplica o chart no cluster.</span></li>
-            <li><strong>GKE</strong><span>Baixa a imagem do Artifact Registry e troca os Pods aos poucos.</span></li>
+            <li><strong>GKE</strong><span>Baixa a imagem do Artifact Registry e troca os Pods aos poucos, atrás do load balancer.</span></li>
           </ol>
           <p class="route-note">O pipeline não acessa o cluster: ele só escreve no registro de imagens e no Git. Para voltar uma versão, reverta o commit da tag e o Argo CD aplica a anterior.</p>
         </section>
       </main>
 
       <footer>
-        <span>Versão 2, entregue pelo Argo CD.</span>
+        <span>Feito para aprender plataforma com curiosidade.</span>
       </footer>
     </div>
     <script>
