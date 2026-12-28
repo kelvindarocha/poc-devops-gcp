@@ -1,0 +1,4 @@
+replicas: 2
+image:
+  repository: us-central1-docker.pkg.dev/SEU_PROJETO/gke-lab/web
+  tag: "definida-pelo-pipeline"
