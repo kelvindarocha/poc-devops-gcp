@@ -1,6 +1,6 @@
 replicas: 2
 image:
   repository: us-central1-docker.pkg.dev/project-9c4200ba-7c0b-4ebd-ba1/gke-lab/web
-  tag: "c3193dbc0bdd80c196b7d93c84cf4dc090059026"
+  tag: "4708a0d6c5bcee5976549d1a5e5a5ce858437618"
 service:
   type: LoadBalancer
