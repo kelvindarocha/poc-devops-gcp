@@ -2,3 +2,5 @@ replicas: 1
 image:
   repository: gke-lab
   tag: local
+service:
+  type: ClusterIP
