@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>gke lab | POC DevOps na GCP</title>
+    <meta name="claude:search" content="Página de laboratório de uma POC DevOps na GCP, em português. Mostra como provisionar um cluster GKE com Terraform, testar, escanear e publicar a imagem em um pipeline e fazer o deploy com Helm e Argo CD. Traz comandos com botão de copiar e o caminho do commit ao cluster, em visual claro com terminais escuros." />
+    <meta
+      name="description"
+      content="POC DevOps na GCP: GKE com Terraform, pipeline de imagem e deploy com Helm e Argo CD."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --page: #fafafa;
+        --surface: #ffffff;
+        --dark: #0b0b0c;
+        --ink: #0a0a0a;
+        --muted: #46464d;
+        --subtle: #63636b;
+        --line: #e4e4e7;
+        --accent: #c2410c;
+        --accent-on-dark: #f78c69;
+        --accent-tint: #fff1ea;
+        --sans: Mulish, system-ui, sans-serif;
+        --mono: "JetBrains Mono", ui-monospace, monospace;
+      }
+
+      * { box-sizing: border-box; }
+
+      html { scroll-behavior: smooth; }
+
+      body {
+        margin: 0;
+        color: var(--ink);
+        background:
+          radial-gradient(38% 520px at 10% 0, rgba(247, 140, 105, 0.42), transparent 72%),
+          radial-gradient(34% 460px at 52% 0, rgba(214, 196, 245, 0.5), transparent 72%),
+          radial-gradient(34% 490px at 96% 0, rgba(160, 236, 240, 0.55), transparent 72%),
+          var(--page);
+        font-family: var(--sans);
+        font-size: 15px;
+        line-height: 1.6;
+      }
+
+      a { color: inherit; }
+      :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+      .shell { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
+
+      header { border-bottom: 1px solid #ececee; background: var(--surface); }
+      .header-inner { display: flex; align-items: center; justify-content: space-between; min-height: 60px; }
+
+      .brand { display: flex; gap: 10px; align-items: center; font-size: 19px; font-weight: 800; letter-spacing: -0.035em; text-decoration: none; }
+      .brand-mark { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 7px; background: var(--dark); color: #f4f4f5; font-size: 16px; line-height: 1; }
+
+      nav { display: flex; gap: 2px; font-size: 14px; font-weight: 600; }
+      nav a { padding: 7px 12px; border-radius: 9px; color: var(--subtle); text-decoration: none; }
+      nav a:hover { background: #f4f4f5; color: var(--ink); }
+
+      .hero {
+        display: grid;
+        grid-template-columns: 1.15fr 0.85fr;
+        gap: clamp(40px, 6vw, 80px);
+        align-items: center;
+        padding: 88px 0 96px;
+      }
+
+      .eyebrow, .detail-number, .terminal-bar, .label { font-family: var(--mono); font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; }
+      .eyebrow { margin: 0 0 18px; color: var(--muted); }
+
+      h1 { margin: 0; font-size: clamp(40px, 5.6vw, 64px); font-weight: 800; line-height: 1.05; letter-spacing: -0.035em; }
+      h1 span { display: block; }
+
+      .intro { max-width: 460px; margin: 20px 0 28px; color: var(--muted); font-size: 17px; line-height: 1.55; }
+
+      .button {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+        padding: 0 18px;
+        border-radius: 10px;
+        background: #000;
+        color: #fff;
+        font-weight: 700;
+        text-decoration: none;
+      }
+
+      .button:hover { background: #27272a; }
+
+      .visual { position: relative; display: grid; min-height: 340px; padding: 36px 32px 56px; place-items: center; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); }
+      .flow-art { display: block; width: 100%; max-width: 360px; height: auto; }
+      .label { position: absolute; bottom: 18px; left: 20px; color: var(--subtle); }
+
+      .details { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 96px; scroll-margin-top: 24px; }
+      .detail { padding: 22px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+      .detail-number { display: block; margin-bottom: 18px; color: var(--accent); }
+      .detail h2 { margin: 0 0 6px; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+      .detail p { margin: 0; color: var(--muted); }
+
+      .section-title { margin: 0 0 6px; font-size: 30px; font-weight: 800; line-height: 1.25; letter-spacing: -0.025em; }
+      .section-intro { max-width: 540px; margin: 0 0 24px; color: var(--muted); }
+      .commands, .route { margin-bottom: 96px; scroll-margin-top: 24px; }
+
+      .terminal { overflow: hidden; border-radius: 14px; background: var(--dark); color: #f4f4f5; }
+      .terminal-bar { padding: 14px 20px; border-bottom: 1px solid #272729; color: #a5a4a9; }
+      .terminal ol { margin: 0; padding: 0; list-style: none; }
+      .terminal li { display: flex; gap: 20px; align-items: center; justify-content: space-between; padding: 16px 20px; }
+      .terminal li + li { border-top: 1px solid #272729; }
+      .command { min-width: 0; }
+      .command p { margin: 0 0 2px; color: #a5a4a9; font-size: 13px; }
+      .command code { font: 14px/1.6 var(--mono); overflow-wrap: anywhere; }
+
+      .nowrap { white-space: nowrap; }
+
+      .copy { flex: none; min-width: 92px; height: 34px; padding: 0 12px; border: 1px solid #3f3f46; border-radius: 10px; background: #161618; color: inherit; font: 700 13px/1 var(--sans); cursor: pointer; }
+      .copy:hover { background: #272729; }
+      .copy:focus-visible { outline-color: var(--accent-on-dark); }
+
+      .route-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 56px; margin: 0; padding: 0; list-style: none; }
+      .route-steps li { position: relative; padding: 20px 22px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+      .route-steps li:last-child { border-color: #f3c3ae; background: var(--accent-tint); }
+      .route-steps li + li::before { position: absolute; top: 50%; left: -57px; width: 56px; color: var(--accent); font-size: 22px; line-height: 1; text-align: center; content: "→"; transform: translateY(-50%); }
+      .route-steps strong { display: block; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+      .route-steps span { color: var(--muted); }
+      .route-note { max-width: 640px; margin: 20px 0 0; color: var(--subtle); font-size: 14px; }
+
+      footer { padding: 22px 0 32px; border-top: 1px solid var(--line); color: var(--subtle); font-size: 13px; }
+
+      .stage { margin-top: 32px; scroll-margin-top: 24px; }
+      .stage h3 { margin: 0 0 4px; font-size: 19px; font-weight: 800; letter-spacing: -0.01em; }
+      .stage > p { max-width: 640px; margin: 0 0 14px; color: var(--muted); }
+      .stage > p code { font: 0.92em var(--mono); overflow-wrap: anywhere; }
+
+      @media (max-width: 720px) {
+        .shell { width: min(100% - 32px, 540px); }
+        nav { display: none; }
+        .hero { grid-template-columns: 1fr; padding: 56px 0 64px; }
+        .visual { min-height: 260px; }
+        .details { grid-template-columns: 1fr; margin-bottom: 64px; }
+        .commands, .route { margin-bottom: 64px; }
+        .terminal li { gap: 14px; padding: 14px 16px; }
+        .route-steps { grid-template-columns: 1fr; gap: 44px; }
+        .route-steps li + li::before { top: -33px; left: 0; width: 100%; content: "↓"; transform: none; }
+      }
+
+      @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="shell header-inner">
+        <a class="brand" href="#inicio" aria-label="gke lab, início">
+          <span class="brand-mark">g</span>
+          <span>gke lab</span>
+        </a>
+        <nav aria-label="Navegação principal">
+          <a href="#sobre">sobre a poc</a>
+          <a href="#comandos">comandos</a>
+          <a href="#caminho">caminho</a>
+        </nav>
+      </div>
+    </header>
+
+    <div class="shell">
+      <main id="inicio">
+        <section class="hero" aria-labelledby="titulo">
+          <div>
+            <p class="eyebrow">POC DevOps na GCP</p>
+            <h1 id="titulo">Do commit<span>ao cluster.</span></h1>
+            <p class="intro">
+              Um cluster GKE criado por código, uma imagem verificada antes de
+              publicar e um deploy que segue o que está no Git.
+            </p>
+            <a class="button" href="#comandos">Ver os comandos <span aria-hidden="true">↓</span></a>
+          </div>
+
+          <div class="visual">
+            <svg class="flow-art" viewBox="0 0 340 290" role="img" aria-label="Commits em uma linha; o mais recente desce até o cluster e troca os pods aos poucos">
+              <g fill="none" stroke="#0b0b0c" stroke-width="3" stroke-linecap="round">
+                <path d="M34 48H234"/>
+                <path d="M250 48c30 0 40 14 40 40v48" stroke="#c2410c"/>
+                <path d="M280 126l10 11 10-11" stroke="#c2410c" stroke-linejoin="round"/>
+              </g>
+              <g fill="#fff" stroke="#0b0b0c" stroke-width="3"><circle cx="34" cy="48" r="9"/><circle cx="104" cy="48" r="9"/><circle cx="174" cy="48" r="9"/></g>
+              <circle cx="244" cy="48" r="12" fill="#c2410c"/>
+              <g font-family="JetBrains Mono, monospace" font-size="13" fill="#63636b"><text x="24" y="24">main</text><text x="24" y="132">gke-lab</text></g>
+              <rect x="14" y="144" width="312" height="136" rx="16" fill="#fff" stroke="#0b0b0c" stroke-width="2"/>
+              <rect x="28" y="166" width="84" height="98" rx="10" fill="#fafafa" stroke="#e4e4e7"/><rect x="42" y="180" width="26" height="30" rx="6" fill="#ffffff" stroke="#a1a1aa" stroke-width="1.5"/><rect x="72" y="180" width="26" height="30" rx="6" fill="#ffffff" stroke="#a1a1aa" stroke-width="1.5"/><rect x="42" y="218" width="26" height="30" rx="6" fill="#ffffff" stroke="#a1a1aa" stroke-width="1.5"/><rect x="72" y="218" width="26" height="30" rx="6" fill="#ffffff" stroke="#a1a1aa" stroke-width="1.5"/><rect x="128" y="166" width="84" height="98" rx="10" fill="#fafafa" stroke="#e4e4e7"/><rect x="142" y="180" width="26" height="30" rx="6" fill="#ffffff" stroke="#a1a1aa" stroke-width="1.5"/><rect x="172" y="180" width="26" height="30" rx="6" fill="#ffffff" stroke="#a1a1aa" stroke-width="1.5"/><rect x="142" y="218" width="26" height="30" rx="6" fill="#ffffff" stroke="#a1a1aa" stroke-width="1.5"/><rect x="172" y="218" width="26" height="30" rx="6" fill="#ffffff" stroke="#a1a1aa" stroke-width="1.5"/><rect x="228" y="166" width="84" height="98" rx="10" fill="#fafafa" stroke="#e4e4e7"/><rect x="242" y="180" width="26" height="30" rx="6" fill="#c2410c" stroke="#c2410c" stroke-width="1.5"/><rect x="272" y="180" width="26" height="30" rx="6" fill="#c2410c" stroke="#c2410c" stroke-width="1.5"/><rect x="242" y="218" width="26" height="30" rx="6" fill="#c2410c" stroke="#c2410c" stroke-width="1.5"/><rect x="272" y="218" width="26" height="30" rx="6" fill="#ffffff" stroke="#a1a1aa" stroke-width="1.5"/>
+            </svg>
+            <span class="label">Git first</span>
+          </div>
+        </section>
+
+        <section class="details" id="sobre" aria-label="Etapas da POC">
+          <article class="detail">
+            <span class="detail-number">01 / PROVISIONAR</span>
+            <h2>GKE com Terraform</h2>
+            <p>Cluster, rede e permissões descritos em código, para criar, revisar e destruir quando precisar.</p>
+          </article>
+          <article class="detail">
+            <span class="detail-number">02 / PUBLICAR</span>
+            <h2>Imagem com pipeline</h2>
+            <p>O GitHub Actions testa, escaneia com Trivy e publica no Artifact Registry, sem chave de conta de serviço salva.</p>
+          </article>
+          <article class="detail">
+            <span class="detail-number">03 / ENTREGAR</span>
+            <h2>Deploy com Helm e Argo CD</h2>
+            <p>O Helm empacota os manifests e o Argo CD aplica no cluster cada mudança que chega ao Git.</p>
+          </article>
+        </section>
+
+        <section class="commands" id="comandos" aria-labelledby="comandos-titulo">
+          <h2 class="section-title" id="comandos-titulo">Do zero ao deploy.</h2>
+          <p class="section-intro">Três etapas e a limpeza, com os comandos rodados na raiz do repositório da POC.</p>
+          <div class="stage" id="terraform">
+            <h3>Provisionar o GKE com Terraform</h3>
+            <p>O estado desejado fica em <code>terraform/</code>: rede, cluster Autopilot, repositório no Artifact Registry e a identidade que o pipeline usa.</p>
+            <div class="terminal">
+              <div class="terminal-bar">terminal / terraform</div>
+              <ol>
+              <li>
+                <div class="command"><p>Entrar na conta do Google Cloud</p><code>gcloud auth login <span class="nowrap">--update-adc</span></code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Entrar na conta">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Informar o projeto (troque pelo ID do seu)</p><code>export TF_VAR_project_id=SEU_PROJETO</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Informar o projeto">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Baixar os providers e preparar a pasta</p><code>terraform <span class="nowrap">-chdir</span>=terraform init</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Preparar o Terraform">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Ver o que será criado e salvar o plano</p><code>terraform <span class="nowrap">-chdir</span>=terraform plan <span class="nowrap">-out</span>=tfplan</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Gerar o plano">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Criar exatamente o que está no plano</p><code>terraform <span class="nowrap">-chdir</span>=terraform apply tfplan</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Aplicar o plano">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Apontar o kubectl para o cluster novo</p><code>gcloud container clusters get-credentials gke-lab <span class="nowrap">--region</span> us-central1 <span class="nowrap">--project</span> "$TF_VAR_project_id"</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Conectar o kubectl">Copiar</button>
+              </li>
+              </ol>
+            </div>
+          </div>
+          <div class="stage" id="pipeline">
+            <h3>Testar, escanear e publicar a imagem</h3>
+            <p>As mesmas checagens rodam na sua máquina e no GitHub Actions. O push na <code>main</code> dispara o pipeline, que só publica a imagem se tudo passar.</p>
+            <div class="terminal">
+              <div class="terminal-bar">terminal / pipeline</div>
+              <ol>
+              <li>
+                <div class="command"><p>Gerar a imagem</p><code>docker build <span class="nowrap">-t</span> gke-lab:local .</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Gerar a imagem">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Testar a configuração do nginx dentro da imagem</p><code>docker run <span class="nowrap">--rm</span> gke-lab:local nginx <span class="nowrap">-t</span></code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Testar a imagem">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Escanear e falhar se houver vulnerabilidade alta ou crítica</p><code>trivy image <span class="nowrap">--exit-code</span> 1 <span class="nowrap">--severity</span> HIGH,CRITICAL gke-lab:local</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Escanear a imagem">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Enviar o commit e disparar o pipeline</p><code>git push origin main</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Disparar o pipeline">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Acompanhar a execução</p><code>gh run watch</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Acompanhar o pipeline">Copiar</button>
+              </li>
+              </ol>
+            </div>
+          </div>
+          <div class="stage" id="argocd">
+            <h3>Fazer o deploy com Helm e Argo CD</h3>
+            <p>O chart em <code>charts/gke-lab</code> descreve a aplicação. O Argo CD lê esse chart no Git e mantém o cluster igual a ele.</p>
+            <div class="terminal">
+              <div class="terminal-bar">terminal / argo-cd</div>
+              <ol>
+              <li>
+                <div class="command"><p>Instalar o Argo CD no cluster</p><code>helm install argocd argo-cd <span class="nowrap">--repo</span> https://argoproj.github.io/argo-helm <span class="nowrap">--namespace</span> argocd <span class="nowrap">--create-namespace</span></code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Instalar o Argo CD">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Validar o chart da aplicação</p><code>helm lint charts/gke-lab</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Validar o chart">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Registrar a aplicação no Argo CD</p><code>kubectl apply <span class="nowrap">-f</span> argocd/application.yaml</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Registrar a aplicação">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Conferir se está Synced e Healthy</p><code>kubectl get applications <span class="nowrap">-n</span> argocd</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Conferir a sincronização">Copiar</button>
+              </li>
+              <li>
+                <div class="command"><p>Abrir um túnel até o Service, sem pagar por um load balancer</p><code>kubectl port-forward <span class="nowrap">-n</span> gke-lab svc/gke-lab 8080:80</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Abrir o túnel">Copiar</button>
+              </li>
+              </ol>
+            </div>
+          </div>
+          <div class="stage" id="limpeza">
+            <h3>Desligar tudo no final</h3>
+            <p>O cluster consome crédito enquanto existir. O GKE vem protegido contra exclusão, então o Terraform precisa ter <code>deletion_protection = false</code>.</p>
+            <div class="terminal">
+              <div class="terminal-bar">terminal / limpeza</div>
+              <ol>
+              <li>
+                <div class="command"><p>Remover o que o Terraform criou</p><code>terraform <span class="nowrap">-chdir</span>=terraform destroy</code></div>
+                <button class="copy" type="button" aria-label="Copiar comando: Remover a infraestrutura">Copiar</button>
+              </li>
+              </ol>
+            </div>
+          </div>
+        </section>
+
+        <section class="route" id="caminho" aria-labelledby="caminho-titulo">
+          <h2 class="section-title" id="caminho-titulo">O caminho até o cluster.</h2>
+          <p class="section-intro">O que acontece entre o commit e a versão nova no ar.</p>
+          <ol class="route-steps">
+            <li><strong>Commit</strong><span>Chega à main e dispara o GitHub Actions.</span></li>
+            <li><strong>Pipeline</strong><span>Testa, escaneia, publica a imagem e grava a nova tag no chart.</span></li>
+            <li><strong>Argo CD</strong><span>Percebe a tag nova no Git e aplica o chart no cluster.</span></li>
+            <li><strong>GKE</strong><span>Baixa a imagem do Artifact Registry e troca os Pods aos poucos.</span></li>
+          </ol>
+          <p class="route-note">O pipeline não acessa o cluster: ele só escreve no registro de imagens e no Git. Para voltar uma versão, reverta o commit da tag e o Argo CD aplica a anterior.</p>
+        </section>
+      </main>
+
+      <footer>
+        <span>Feito para aprender plataforma com curiosidade.</span>
+      </footer>
+    </div>
+    <script>
+      document.querySelectorAll(".copy").forEach((button) => {
+        button.addEventListener("click", async () => {
+          const code = button.parentElement.querySelector("code");
+          try {
+            await navigator.clipboard.writeText(code.textContent);
+            button.textContent = "Copiado";
+          } catch {
+            // Sem acesso à área de transferência: deixa o comando selecionado para Ctrl+C.
+            getSelection().selectAllChildren(code);
+            button.textContent = "Use Ctrl+C";
+          }
+          clearTimeout(button.resetTimer);
+          button.resetTimer = setTimeout(() => { button.textContent = "Copiar"; }, 2000);
+        });
+      });
+    </script>
+  </body>
+</html>
